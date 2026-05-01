@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Certificate DApp</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/web3@latest/dist/web3.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(to right, #667eea, #764ba2);
+      margin: 0;
+      padding: 0;
+      color: #333;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 420px;
+      margin: 32px 16px;
+      background: white;
+      padding: 32px 24px 24px 24px;
+      border-radius: 18px;
+      box-shadow: 0 10px 32px rgba(0,0,0,0.13);
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+      box-sizing: border-box;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 0;
+      font-size: 2rem;
+      color: #5a67d8;
+      letter-spacing: 1px;
+    }
+
+    h2 {
+      text-align: left;
+      margin-bottom: 10px;
+      font-size: 1.2rem;
+      color: #667eea;
+    }
+
+    label {
+      font-size: 0.97rem;
+      color: #444;
+      margin-bottom: 3px;
+      display: block;
+    }
+
+    input {
+      width: 100%;
+      padding: 11px;
+      margin: 7px 0 15px 0;
+      border-radius: 7px;
+      border: 1px solid #bbb;
+      font-size: 15px;
+      background: #f7f7fa;
+      transition: border 0.2s;
+      box-sizing: border-box;
+    }
+    input:focus {
+      border: 1.5px solid #667eea;
+      outline: none;
+      background: #f0f4ff;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 5px;
+      border: none;
+      border-radius: 7px;
+      background: linear-gradient(to right, #667eea, #764ba2);
+      color: white;
+      font-weight: bold;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.3s, transform 0.2s;
+      box-shadow: 0 2px 8px rgba(102,126,234,0.08);
+    }
+    button:hover {
+      background: linear-gradient(to right, #5a67d8, #764ba2);
+      transform: translateY(-2px) scale(1.03);
+    }
+
+    .section {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: 1px solid #f0f0f0;
+      padding-top: 0;
+    }
+    .section:last-child {
+      border-bottom: none;
+    }
+
+    .result_valid {
+      margin-top: 18px;
+      text-align: center;
+      font-weight: bold;
+      color: #2ecc40;
+      background: #eafaf1;
+      border-radius: 7px;
+      padding: 10px 0;
+      font-size: 1.08rem;
+      box-shadow: 0 1px 4px rgba(46,204,64,0.07);
+    }
+
+    .result_invalid {
+      margin-top: 18px;
+      text-align: center;
+      font-weight: bold;
+      color: #e74c3c;
+      background: #fff0f0;
+      border-radius: 7px;
+      padding: 10px 0;
+      font-size: 1.08rem;
+      box-shadow: 0 1px 4px rgba(231,76,60,0.07);
+    }
+
+    .result_valid, .result_invalid {
+      transition: 0.3s ease;
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        max-width: 98vw;
+        padding: 18px 6vw 18px 6vw;
+        margin: 18px 0;
+        border-radius: 0;
+        box-shadow: none;
+      }
+      h1 {
+        font-size: 1.4rem;
+      }
+      h2 {
+        font-size: 1.05rem;
+      }
+      button {
+        font-size: 0.97rem;
+        padding: 10px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+
+<div class="container">
+  <h1>Certificate DApp</h1>
+
+  <div class="section">
+    <h2>Add Certificate</h2>
+    <label for="id">Certificate ID</label>
+    <input id="id" placeholder="e.g. 12345">
+    <label for="name">Student Name</label>
+    <input id="name" placeholder="e.g. John Doe">
+    <label for="course">Course</label>
+    <input id="course" placeholder="e.g. Blockchain 101">
+    <button onclick="addCert()">Add Certificate</button>
+  </div>
+
+  <div class="section">
+    <h2>Verify Certificate</h2>
+    <label for="vid">Certificate ID</label>
+    <input id="vid" placeholder="e.g. 12345">
+    <button onclick="verifyCert()">Verify</button>
+    <div id="result" class="result"></div>
+  </div>
+</div>
+
+<script>
+let web3;
+let contract;
+
+let abi = [
+  {
+    "inputs": [
+      { "internalType": "string", "name": "_id", "type": "string" },
+      { "internalType": "string", "name": "_name", "type": "string" },
+      { "internalType": "string", "name": "_course", "type": "string" }
+    ],
+    "name": "addCertificate",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "string", "name": "", "type": "string" }
+    ],
+    "name": "certificates",
+    "outputs": [
+      { "internalType": "string", "name": "studentName", "type": "string" },
+      { "internalType": "string", "name": "course", "type": "string" },
+      { "internalType": "bool", "name": "exists", "type": "bool" }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "string", "name": "_id", "type": "string" }
+    ],
+    "name": "verifyCertificate",
+    "outputs": [
+      { "internalType": "string", "name": "", "type": "string" },
+      { "internalType": "string", "name": "", "type": "string" },
+      { "internalType": "bool", "name": "", "type": "bool" }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  }
+];
+
+
+const address = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
+
+
+window.addEventListener("load", async () => {
+  if (window.ethereum) {
+    web3 = new Web3(window.ethereum);
+    await window.ethereum.request({ method: "eth_requestAccounts" });
+    contract = new web3.eth.Contract(abi, address);
+    console.log("Web3 + Contract loaded");
+  }
+});
+
+async function addCert() {
+  const accounts = await web3.eth.getAccounts();
+
+  await contract.methods.addCertificate(
+    document.getElementById("id").value,
+    document.getElementById("name").value,
+    document.getElementById("course").value
+  ).send({ from: accounts[0] });
+
+  alert("Certificate Added!");
+}
+
+async function verifyCert() {
+  const id = document.getElementById("vid").value;
+
+  const data = await contract.methods.verifyCertificate(id).call();
+  const resultDiv = document.getElementById("result");
+  resultDiv.classList.remove("result_valid", "result_invalid");
+
+   if (data[2]) {
+    resultDiv.innerText = " Valid: " + data[0] + " - " + data[1];
+    resultDiv.classList.add("result_valid");
+
+  } else {
+    resultDiv.innerText = " Invalid Certificate";
+    resultDiv.classList.add("result_invalid");
+  }
+}
+</script>
+
+</body>
+</html>
